@@ -1,13 +1,13 @@
 # Task 6 report
 
-Student ID:
-Variant:
+Student ID: 24072729
+Variant: 1
 
 ## Part A — Who will leave?
 
-1. Columns used, and every column left out with its reason:
-2. My estimate of precision at 10 %, and how I got it:
-3. One limit of my model:
+1. Used age, tenure_months, monthly_fee_tg, data_used_gb, support_calls_90d, late_payments_12m, outages_90d, city, plan and contract. Left out customer_id (identifier), days_since_last_login (future leakage) and churned (label).
+2. Precision@10% was 0.5617 (standard deviation 0.0294) across 25 validation folds from repeated stratified 5-fold CV. The estimate excludes future data and preprocessing is fit within each pipeline fold.
+3. The model learns from a June training snapshot and may not generalize as well to the September test snapshot if customer behavior changes over time.
 
 ## Part B — Customer types, and records to check
 
