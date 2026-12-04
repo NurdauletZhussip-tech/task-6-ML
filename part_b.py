@@ -8,6 +8,9 @@ import numpy as np
 import pandas as pd
 from pandas.plotting import scatter_matrix
 from sklearn.cluster import KMeans
+from sklearn.covariance import MinCovDet
+from sklearn.ensemble import IsolationForest
+from sklearn.linear_model import HuberRegressor
 from sklearn.metrics import adjusted_rand_score, silhouette_score
 from sklearn.mixture import GaussianMixture
 from sklearn.preprocessing import StandardScaler
@@ -218,6 +221,127 @@ def describe_segment(medians: pd.Series, overall_medians: pd.Series) -> str:
     return "Mixed usage profile; review the reported medians for its distinguishing traits."
 
 
+def find_unusual_records(
+    data: pd.DataFrame,
+    labels: np.ndarray,
+    transformed: pd.DataFrame,
+    scaler: StandardScaler,
+) -> None:
+    nonnegative = FEATURES
+    count_columns = [
+        "monthly_spend_tg",
+        "voice_min",
+        "roaming_days",
+        "topups_per_month",
+    ]
+    impossible = {}
+    for column in nonnegative:
+        mask = data[column] < 0
+        if mask.any():
+            impossible[f"{column} < 0"] = int(mask.sum())
+    for column in count_columns:
+        mask = data[column] % 1 != 0
+        if mask.any():
+            impossible[f"{column} is not integer"] = int(mask.sum())
+    print("\nImpossible-value checks:")
+    print(impossible if impossible else "No negative values or fractional counts found.")
+
+    residual_z = np.zeros((len(data), len(FEATURES)), dtype=float)
+    predicted_spend = np.full(len(data), np.nan, dtype=float)
+    mahalanobis = np.zeros(len(data), dtype=float)
+    isolation_score = np.zeros(len(data), dtype=float)
+    values = transformed[FEATURES]
+
+    for segment in sorted(np.unique(labels)):
+        indices = np.flatnonzero(labels == segment)
+        group = values.iloc[indices]
+        for feature_index, target in enumerate(FEATURES):
+            predictors = [feature for feature in FEATURES if feature != target]
+            model = HuberRegressor(max_iter=1000)
+            model.fit(group[predictors], group[target])
+            residual = group[target].to_numpy() - model.predict(group[predictors])
+            median_residual = np.median(residual)
+            robust_scale = 1.4826 * np.median(np.abs(residual - median_residual))
+            if robust_scale <= np.finfo(float).eps:
+                robust_scale = np.std(residual, ddof=1)
+            residual_z[indices, feature_index] = (
+                np.abs(residual - median_residual) / max(robust_scale, 1e-8)
+            )
+            if target == "monthly_spend_tg":
+                spend_position = FEATURES.index(target)
+                predicted_spend[indices] = (
+                    model.predict(group[predictors]) * scaler.scale_[spend_position]
+                    + scaler.mean_[spend_position]
+                )
+
+        robust_covariance = MinCovDet(
+            random_state=42, support_fraction=0.75
+        ).fit(group.to_numpy())
+        mahalanobis[indices] = robust_covariance.mahalanobis(group.to_numpy())
+        isolation_forest = IsolationForest(
+            n_estimators=300,
+            contamination="auto",
+            random_state=42,
+        ).fit(group.to_numpy())
+        isolation_score[indices] = -isolation_forest.score_samples(group.to_numpy())
+
+    scores = pd.DataFrame(
+        {
+            "spend_residual": residual_z[:, FEATURES.index("monthly_spend_tg")],
+            "max_residual": residual_z.max(axis=1),
+            "mahalanobis": mahalanobis,
+            "isolation_forest": isolation_score,
+            "segment": labels,
+        },
+        index=data.index,
+    )
+    rank_columns = ["spend_residual", "max_residual", "mahalanobis", "isolation_forest"]
+    ranks = scores[rank_columns].groupby(scores["segment"]).rank(pct=True)
+    count = 40
+    spend_order = scores["spend_residual"].sort_values(ascending=False, kind="stable").index
+    selected_index = spend_order[:count]
+    if len(selected_index) != count:
+        raise ValueError(f"Expected to select {count} suspicious records")
+
+    mahalanobis_top = set(ranks["mahalanobis"].nlargest(count).index)
+    isolation_top = set(ranks["isolation_forest"].nlargest(count).index)
+    selected = set(selected_index)
+    print("\nCross-check of the top-40 spend-residual candidates:")
+    print(f"Overlap with top-40 robust Mahalanobis ranks: {len(selected & mahalanobis_top)}/{count}")
+    print(f"Overlap with top-40 IsolationForest ranks: {len(selected & isolation_top)}/{count}")
+    print(
+        f"Mean within-segment IsolationForest percentile among selected records: "
+        f"{ranks.loc[selected_index, 'isolation_forest'].mean():.3f}"
+    )
+    print(
+        f"Spend residual at rank 40: {scores.loc[spend_order[39], 'spend_residual']:.3f}; "
+        f"rank 41: {scores.loc[spend_order[40], 'spend_residual']:.3f}"
+    )
+
+    shown = data.loc[
+        selected_index, ["customer_id", *FEATURES]
+    ].copy()
+    shown.insert(1, "segment", labels[selected_index.to_numpy()])
+    shown["predicted_spend_tg"] = predicted_spend[selected_index.to_numpy()].round(0).astype(int)
+    shown["robust_spend_residual"] = scores.loc[selected_index, "spend_residual"].round(2)
+    shown["robust_mahalanobis_d2"] = scores.loc[selected_index, "mahalanobis"].round(1)
+    shown["isolation_forest_score"] = scores.loc[selected_index, "isolation_forest"].round(3)
+    print("\nTop 20 candidates, ranked by within-segment robust spend residual (original feature units):")
+    print(shown.head(20).to_string(index=False))
+
+    output = pd.DataFrame({"customer_id": data.loc[selected_index, "customer_id"].to_numpy()})
+    if len(output) != count or output["customer_id"].nunique() != count:
+        raise ValueError("unusual.csv must contain exactly 40 distinct customer IDs")
+    output.to_csv("unusual.csv", index=False)
+    print(f"\nWrote unusual.csv with exactly {len(output)} unique customer IDs.")
+    print(
+        "Rule: no impossible values were found; select the 40 largest within-segment "
+        "robust spend residuals because the score drops sharply after rank 40. "
+        "The candidates also agree with robust Mahalanobis distance and rank high "
+        "on average under IsolationForest, so this targets cross-column mismatch."
+    )
+
+
 def main() -> None:
     data = pd.read_csv(DATA_DIR / "usage.csv")
     if any(column not in data for column in ID_COLUMNS + FEATURES):
@@ -231,10 +355,14 @@ def main() -> None:
     print(data[FEATURES].describe().to_string())
     save_input_plots(data)
 
-    transformed, _ = prepare_features(data)
+    transformed, scaler = prepare_features(data)
     metrics, fitted_models = fit_candidates(transformed)
     selected_name, selected_k = choose_candidate(metrics)
     inspect_small_components(fitted_models, data)
+    if selected_name != "KMeans" or selected_k != 4:
+        raise ValueError(
+            "Part B anomaly scoring expects the selected stable KMeans k=4 segments"
+        )
 
     matching = [
         result
@@ -267,6 +395,7 @@ def main() -> None:
         raise ValueError("Each usage customer must appear exactly once in segments.csv")
     output.to_csv("segments.csv", index=False)
     print(f"\nWrote segments.csv with {len(output)} customers and {output['segment'].nunique()} segments.")
+    find_unusual_records(data, labels, transformed, scaler)
 
 
 if __name__ == "__main__":

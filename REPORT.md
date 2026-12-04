@@ -18,6 +18,7 @@ Variant: 1
 5. Segment 1, n=588: median spend 8200, data 7.95 GB and voice 904 min; voice-heavy customers with low data use.
 6. Segment 2, n=404: median spend 8435.5, data 19.8 GB and roaming 9 days; frequent roamers with elevated top-ups.
 7. Segment 3, n=339: median spend 2979, data 4.0 GB and voice 125 min; low-spend customers with low data and voice use.
+8. No impossible values were found; I selected the 40 largest within-segment robust monthly-spend residuals because the score drops from 9.061 at rank 40 to 3.998 at rank 41. This spend-versus-usage mismatch overlaps with 33 of the top 40 robust Mahalanobis candidates and has mean IsolationForest percentile 0.922, so the ranking targets inconsistent records rather than merely unusual customer profiles.
 
 ## Part C — Support messages
 
