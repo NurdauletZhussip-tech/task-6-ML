@@ -22,5 +22,7 @@ Variant: 1
 
 ## Part C — Support messages
 
-1. My estimate of macro-F1, and how I got it:
-2. The words my model relies on most for each topic, and what that told me:
+1. Word TF-IDF (1–2 grams) with LinearSVC reached macro-F1 0.8345 ± 0.0104 in StratifiedGroupKFold; identical cleaned bodies stayed in one fold.
+2. Desk codes almost identify train topics (K4: 484/488 billing; M2: 322/326 account; R7: 452/456 network; T9: 324/330 device); test counts were K4 290, M2 288, R7 305, T9 317. Removed the full Ref/desk tail from train and test before vectorizing; verified no codes in vocabulary.
+3. Found 8 repeated cleaned bodies with conflicting labels and common service phrases across topics; flagged conflicts for review rather than guessing which label is wrong.
+4. Top cues include payment/price for billing, outage/website for network, modem/router for device, and app/profile/account for account. This suggests the model uses topic-related language, while generic service wording and inconsistent duplicate labels remain limitations.
