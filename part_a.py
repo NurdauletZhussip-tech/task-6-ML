@@ -108,7 +108,7 @@ def models():
             min_samples_leaf=20,
             max_features="sqrt",
             random_state=42,
-            n_jobs=-1,
+            n_jobs=1,
         ),
         "HistGradientBoosting": HistGradientBoostingClassifier(
             max_iter=100,

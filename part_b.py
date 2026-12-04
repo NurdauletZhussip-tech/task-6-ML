@@ -28,7 +28,7 @@ FEATURES = [
 ]
 K_VALUES = range(2, 9)
 RANDOM_STATES = [42, 0, 1, 7, 21]
-PLOT_DIR = Path("part_b_plots")
+PLOT_DIR = Path(".")
 
 
 def save_input_plots(data: pd.DataFrame) -> None:
@@ -56,7 +56,7 @@ def save_input_plots(data: pd.DataFrame) -> None:
     plt.savefig(PLOT_DIR / "pairwise.png", dpi=150, bbox_inches="tight")
     plt.show()
     plt.close("all")
-    print(f"Saved distribution and pairwise plots in {PLOT_DIR}/.")
+    print("Saved distribution and pairwise plots in the repository root.")
 
 
 def prepare_features(data: pd.DataFrame) -> tuple[pd.DataFrame, StandardScaler]:
