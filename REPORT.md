@@ -11,9 +11,13 @@ Variant: 1
 
 ## Part B — Customer types, and records to check
 
-1. What I did to the columns before clustering, and why:
-2. How I chose the number of groups, and one line per group:
-3. How I decided which records are suspicious:
+1. Used monthly_spend_tg, data_gb, voice_min, roaming_days and topups_per_month; excluded customer_id and account_number as identifiers.
+2. Used log1p for right-skewed roaming_days (skew 1.621); left the other features untransformed, then standardized all features so units do not dominate distance.
+3. Compared silhouette, GMM BIC and ARI stability over five fixed seeds; chose stable KMeans k=4 (silhouette 0.5053, mean ARI 1.0000). GMM k=5 had lower stable-candidate BIC but created a broad small group of 46 (2.3%), so I did not treat it as a customer type without verification.
+4. Segment 0, n=669: median spend 8495, data 40.0 GB and voice 153 min; data-heavy, higher-spend customers with little voice use.
+5. Segment 1, n=588: median spend 8200, data 7.95 GB and voice 904 min; voice-heavy customers with low data use.
+6. Segment 2, n=404: median spend 8435.5, data 19.8 GB and roaming 9 days; frequent roamers with elevated top-ups.
+7. Segment 3, n=339: median spend 2979, data 4.0 GB and voice 125 min; low-spend customers with low data and voice use.
 
 ## Part C — Support messages
 
