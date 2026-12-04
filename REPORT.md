@@ -12,7 +12,7 @@ Variant: 1
 ## Part B — Customer types, and records to check
 
 1. What I did to the columns before clustering, and why: dropped customer_id and account_number (identifiers); log1p on the strongly right-skewed roaming_days; standardised all five usage columns so that units do not dominate distances.
-2. How I chose the number of groups, and one line per group: compared KMeans and GaussianMixture for k=2..8; KMeans k=4 had the best silhouette (0.505) and was stable across seeds (ARI 1.00). GMM BIC preferred more groups, but the extra small group at k=5 (46 customers) was mixed.
+2. How I chose the number of groups, and one line per group: compared KMeans and GaussianMixture for k=2..8; KMeans k=4 had the best silhouette (0.505) and was stable across seeds (ARI 1.00). GMM BIC preferred more groups, but the extra small group at k=5 (46 customers) was mixed.Compared stable GMM solutions, BIC preferred k=5, but it introduced a small heterogeneous component of 46 customers. Therefore, I selected KMeans k=4 based on its higher silhouette score (0.5053) and perfect stability across random seeds (ARI 1.00).
    - Group 0 (669): data-heavy (median 40 GB, 153 voice min).
    - Group 1 (588): voice-heavy (median 904 min, 8 GB).
    - Group 2 (404): frequent roamers (median 9 roaming days).
